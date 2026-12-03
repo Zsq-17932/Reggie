@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>瑞吉外卖 · 确认订单</title>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+        body { font-family: "Microsoft YaHei", "PingFang SC", Arial, sans-serif; background: #f5f5f5; display: flex; justify-content: center; }
+        .phone { width: 100%; max-width: 430px; min-height: 100vh; background: #f5f5f5; padding-bottom: 80px; position: relative; }
+        .nav { height: 48px; background: #fff; display: flex; align-items: center; padding: 0 14px; position: sticky; top: 0; z-index: 5; border-bottom: 1px solid #f0f0f0; }
+        .nav .back { font-size: 20px; color: #333; cursor: pointer; width: 30px; }
+        .nav .title { flex: 1; text-align: center; font-size: 16px; font-weight: bold; }
+        .nav .right { width: 30px; }
+        .card { background: #fff; margin: 12px; border-radius: 10px; padding: 14px; }
+        .addr-line { display: flex; align-items: center; gap: 10px; font-size: 15px; }
+        .addr-line .who { font-weight: bold; }
+        .addr-line .ph { color: #666; font-size: 13px; }
+        .addr-detail { font-size: 13px; color: #666; margin-top: 8px; line-height: 1.6; }
+        .addr-empty { color: #e64340; font-size: 14px; cursor: pointer; }
+        .sec-title { font-size: 13px; color: #999; margin-bottom: 10px; }
+        .item { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px solid #f7f7f7; font-size: 14px; }
+        .item:last-child { border-bottom: none; }
+        .item .nm { flex: 1; }
+        .item .fl { display: block; font-size: 11px; color: #aaa; margin-top: 2px; }
+        .item .num { color: #999; font-size: 13px; }
+        .item .pr { color: #e6700a; width: 74px; text-align: right; }
+        .total-line { display: flex; justify-content: space-between; align-items: center; margin-top: 12px; padding-top: 12px; border-top: 1px dashed #eee; font-size: 14px; }
+        .total-line b { color: #e6700a; font-size: 18px; }
+        .remark { width: 100%; border: none; outline: none; font-size: 14px; padding: 4px 0; }
+        .submit-bar {
+            position: fixed; bottom: 0; left: 50%; transform: translateX(-50%);
+            width: 100%; max-width: 430px; height: 58px; background: #fff; border-top: 1px solid #f0f0f0;
+            display: flex; align-items: center; padding: 0 14px; gap: 12px;
+        }
+        .submit-bar .sum { flex: 1; font-size: 13px; color: #666; }
+        .submit-bar .sum b { color: #e6700a; font-size: 18px; }
+        .submit-bar button {
+            height: 42px; padding: 0 28px; border-radius: 21px; border: none;
+            background: #ff8a00; color: #fff; font-size: 16px; cursor: pointer;
+        }
+        .submit-bar button:disabled { background: #ffcb8f; }
+        .toast {
+            position: fixed; top: 45%; left: 50%; transform: translateX(-50%);
+            background: rgba(0,0,0,.8); color: #fff; padding: 10px 18px; border-radius: 6px;
+            font-size: 14px; opacity: 0; transition: opacity .25s; pointer-events: none; z-index: 50;
+        }
+        .toast.show { opacity: 1; }
+    </style>
+</head>
+<body>
+<div class="phone">
+    <div class="nav">
+        <div class="back" onclick="location.href='/front/index.html'">‹</div>
+        <div class="title">确认订单</div>
+        <div class="right"></div>
+    </div>
+
+    <div class="card" id="addrCard" onclick="location.href='/front/address.html'">
+        <div class="addr-empty" id="addrEmpty" style="display:none">+ 请先添加收货地址</div>
+        <div id="addrBox" style="display:none">
+            <div class="addr-line">
+                <span class="who" id="addrWho"></span>
+                <span class="ph" id="addrPhone"></span>
+            </div>
+            <div class="addr-detail" id="addrDetail"></div>
+        </div>
+    </div>
+
+    <div class="card">
+        <div class="sec-title">商品明细</div>
+        <div id="items"></div>
+        <div class="total-line">
+            <span>合计</span>
+            <b>￥<span id="total">0.00</span></b>
+        </div>
+    </div>
+
+    <div class="card">
+        <div class="sec-title">备注</div>
+        <input class="remark" id="remark" placeholder="口味、偏好等要求（选填）">
+    </div>
+
+    <div class="submit-bar">
+        <div class="sum">实付 <b>￥<span id="payTotal">0.00</span></b></div>
+        <button id="submitBtn" onclick="submitOrder()">提交订单</button>
+    </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+    async function api(url, options = {}) {
+        const res = await fetch(url, Object.assign({
+            headers: { 'Content-Type': 'application/json;charset=UTF-8' }
+        }, options));
+        const data = await res.json();
+        if (data.msg === 'NOTLOGIN') { location.href = '/front/login.html'; throw new Error('未登录'); }
+        return data;
+    }
+    function toast(t) {
+        const el = document.getElementById('toast');
+        el.textContent = t; el.classList.add('show');
+        setTimeout(() => el.classList.remove('show'), 1500);
+    }
+    function escapeHtml(s) {
+        return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    }
+
+    const user = JSON.parse(localStorage.getItem('user') || 'null');
+    if (!user) location.href = '/front/login.html';
+
+    let defaultAddressId = null;
+    let cart = [];
+
+    async function loadAddress() {
+        const data = await api('/addressBook/default');
+        if (data.code === 1 && data.data) {
+            const a = data.data;
+            defaultAddressId = a.id;
+            document.getElementById('addrBox').style.display = 'block';
+            document.getElementById('addrEmpty').style.display = 'none';
+            document.getElementById('addrWho').textContent = a.consignee + ' ' + (a.sex === '0' ? '女士' : '先生');
+            document.getElementById('addrPhone').textContent = a.phone;
+            document.getElementById('addrDetail').textContent =
+                (a.provinceName || '') + (a.cityName || '') + (a.districtName || '') + (a.detail || '');
+        } else {
+            defaultAddressId = null;
+            document.getElementById('addrBox').style.display = 'none';
+            document.getElementById('addrEmpty').style.display = 'block';
+        }
+    }
+
+    async function loadCart() {
+        const data = await api('/shoppingCart/list');
+        cart = data.data || [];
+
+        const box = document.getElementById('items');
+        if (cart.length === 0) {
+            box.innerHTML = '<div style="color:#bbb;font-size:13px;padding:10px 0">购物车是空的，回去点些吃的吧</div>';
+            document.getElementById('submitBtn').disabled = true;
+        } else {
+            box.innerHTML = cart.map(i =>
+                '<div class="item"><div class="nm">' + escapeHtml(i.name) +
+                (i.dishFlavor ? '<span class="fl">' + escapeHtml(i.dishFlavor) + '</span>' : '') + '</div>' +
+                '<span class="num">x' + i.number + '</span>' +
+                '<span class="pr">￥' + (Number(i.amount) * i.number).toFixed(2) + '</span></div>').join('');
+        }
+
+        const total = cart.reduce((s, i) => s + Number(i.amount) * i.number, 0);
+        document.getElementById('total').textContent = total.toFixed(2);
+        document.getElementById('payTotal').textContent = total.toFixed(2);
+    }
+
+    async function submitOrder() {
+        if (cart.length === 0) { toast('购物车为空'); return; }
+        if (!defaultAddressId) { toast('请先添加并设置默认收货地址'); return; }
+
+        const btn = document.getElementById('submitBtn');
+        btn.disabled = true;
+
+        const data = await api('/order/submit', {
+            method: 'POST',
+            body: JSON.stringify({
+                addressBookId: defaultAddressId,
+                remark: document.getElementById('remark').value.trim(),
+                payMethod: 1
+            })
+        });
+
+        if (data.code === 1) {
+            toast('下单成功');
+            setTimeout(() => location.href = '/front/myorders.html', 700);
+        } else {
+            toast(data.msg || '下单失败');
+            btn.disabled = false;
+        }
+    }
+
+    (async function init() {
+        await loadAddress();
+        await loadCart();
+    })();
+</script>
+</body>
+</html>

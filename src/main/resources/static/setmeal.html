@@ -1,0 +1,500 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>瑞吉外卖 · 套餐管理</title>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body { font-family: "Microsoft YaHei", "PingFang SC", Arial, sans-serif; background: #f3f4f6; color: #333; font-size: 14px; }
+        .header { height: 56px; background: #fff; display: flex; align-items: center; justify-content: space-between; padding: 0 20px; box-shadow: 0 1px 4px rgba(0,0,0,.06); }
+        .header .brand { font-size: 18px; font-weight: bold; color: #ff8a00; letter-spacing: 1px; }
+        .header .user { display: flex; align-items: center; gap: 14px; font-size: 13px; color: #666; }
+        .header .user button { padding: 6px 14px; font-size: 13px; color: #ff8a00; background: #fff; border: 1px solid #ffb347; border-radius: 4px; cursor: pointer; }
+        .layout { display: flex; min-height: calc(100vh - 56px); }
+        .sidebar { width: 190px; background: #fff; padding: 12px 0; box-shadow: 1px 0 4px rgba(0,0,0,.04); }
+        .sidebar .menu-item { padding: 12px 22px; color: #555; cursor: pointer; border-left: 3px solid transparent; }
+        .sidebar .menu-item:hover { background: #fafafa; }
+        .sidebar .menu-item.active { color: #ff8a00; background: #fff7e8; border-left-color: #ff8a00; font-weight: bold; }
+        .sidebar .menu-item.disabled { color: #c0c4cc; cursor: not-allowed; }
+        .main { flex: 1; padding: 20px; }
+        .panel { background: #fff; border-radius: 8px; padding: 20px; box-shadow: 0 1px 6px rgba(0,0,0,.05); }
+        .panel-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 16px; gap: 10px; flex-wrap: wrap; }
+        .panel-header h2 { font-size: 16px; font-weight: bold; }
+        .actions { display: flex; gap: 10px; align-items: center; }
+        .btn { padding: 8px 16px; font-size: 13px; border-radius: 4px; cursor: pointer; border: 1px solid transparent; }
+        .btn-primary { background: #ff8a00; color: #fff; }
+        .btn-primary:hover { background: #e67a00; }
+        .btn-default { background: #fff; color: #666; border-color: #dcdfe6; }
+        .btn-default:hover { color: #ff8a00; border-color: #ffb347; }
+        .btn-link { background: none; border: none; color: #ff8a00; cursor: pointer; padding: 0 5px; font-size: 13px; }
+        .btn-link.danger { color: #e64340; }
+        .btn-link:hover { text-decoration: underline; }
+        input[type=text], input[type=number], select { height: 34px; padding: 0 10px; font-size: 13px; border: 1px solid #dcdfe6; border-radius: 4px; outline: none; }
+        input[type=text]:focus, input[type=number]:focus, select:focus { border-color: #ffb347; }
+        table { width: 100%; border-collapse: collapse; }
+        thead th { text-align: left; font-size: 13px; color: #909399; font-weight: normal; background: #fafafa; padding: 12px 10px; border-bottom: 1px solid #ebeef5; }
+        tbody td { padding: 10px; border-bottom: 1px solid #f2f2f2; font-size: 13px; }
+        tbody tr:hover { background: #fffdf7; }
+        .empty { text-align: center; color: #bbb; padding: 40px 0; }
+        .thumb { width: 56px; height: 40px; border-radius: 4px; object-fit: cover; background: #f5f5f5; border: 1px solid #eee; }
+        .status-on { color: #26a65b; }
+        .status-off { color: #999; }
+        .pager { display: flex; align-items: center; justify-content: flex-end; gap: 10px; margin-top: 16px; font-size: 13px; color: #666; }
+        .pager button { padding: 6px 12px; font-size: 13px; background: #fff; border: 1px solid #dcdfe6; border-radius: 4px; cursor: pointer; color: #666; }
+        .pager button:disabled { color: #c0c4cc; cursor: not-allowed; }
+        .pager button:not(:disabled):hover { color: #ff8a00; border-color: #ffb347; }
+        .mask { position: fixed; inset: 0; background: rgba(0,0,0,.45); display: none; align-items: flex-start; justify-content: center; z-index: 20; overflow: auto; padding: 40px 0; }
+        .mask.show { display: flex; }
+        .dialog { width: 640px; background: #fff; border-radius: 8px; overflow: hidden; }
+        .dialog.small { width: 560px; }
+        .dialog h3 { font-size: 15px; padding: 16px 20px; border-bottom: 1px solid #f0f0f0; }
+        .dialog .body { padding: 20px; max-height: 66vh; overflow: auto; }
+        .row { display: flex; align-items: flex-start; margin-bottom: 16px; }
+        .row > label { width: 86px; font-size: 13px; color: #666; text-align: right; padding-right: 12px; line-height: 34px; flex-shrink: 0; }
+        .row .ctrl { flex: 1; }
+        .row input[type=text], .row input[type=number], .row select { width: 100%; }
+        .upload-box { display: flex; align-items: center; gap: 12px; }
+        .upload-box .preview { width: 100px; height: 70px; border: 1px dashed #dcdfe6; border-radius: 6px; display: flex; align-items: center; justify-content: center; color: #bbb; font-size: 12px; overflow: hidden; background: #fafafa; }
+        .upload-box .preview img { width: 100%; height: 100%; object-fit: cover; }
+        .dialog .footer { padding: 14px 20px; border-top: 1px solid #f0f0f0; display: flex; gap: 10px; justify-content: flex-end; }
+        .form-msg { color: #e64340; font-size: 13px; text-align: right; padding: 0 20px 10px; min-height: 20px; }
+        .toast { position: fixed; top: 24px; left: 50%; transform: translateX(-50%); background: rgba(0,0,0,.78); color: #fff; padding: 10px 20px; border-radius: 6px; font-size: 13px; opacity: 0; transition: opacity .25s; z-index: 50; pointer-events: none; }
+        .toast.show { opacity: 1; }
+        .hint { font-size: 12px; color: #aaa; margin-top: 4px; }
+        .dish-picker-list { border: 1px solid #eee; border-radius: 6px; max-height: 260px; overflow: auto; }
+        .dish-picker-item { display: flex; align-items: center; gap: 10px; padding: 9px 12px; border-bottom: 1px solid #f5f5f5; font-size: 13px; }
+        .dish-picker-item:last-child { border-bottom: none; }
+        .dish-picker-item .name { flex: 1; }
+        .dish-picker-item .price { color: #e6700a; width: 70px; }
+        .dish-picker-item input[type=number] { width: 64px; height: 28px; }
+        .selected-table { width: 100%; border-collapse: collapse; margin-top: 8px; }
+        .selected-table th { font-size: 12px; color: #909399; font-weight: normal; background: #fafafa; padding: 8px; text-align: left; }
+        .selected-table td { font-size: 13px; padding: 8px; border-bottom: 1px solid #f5f5f5; }
+    </style>
+</head>
+<body>
+
+<div class="header">
+    <div class="brand">瑞吉外卖 · 后台管理</div>
+    <div class="user">
+        <span>当前登录：<b id="currentUser">-</b></span>
+        <button onclick="logout()">退出登录</button>
+    </div>
+</div>
+
+<div class="layout">
+    <div class="sidebar">
+        <div class="menu-item" onclick="location.href='/index.html'">分类管理</div>
+        <div class="menu-item" onclick="location.href='/dish.html'">菜品管理</div>
+        <div class="menu-item active">套餐管理</div>
+        <div class="menu-item" onclick="location.href='/orders.html'">订单明细</div>
+    </div>
+
+    <div class="main">
+        <div class="panel">
+            <div class="panel-header">
+                <h2>套餐管理</h2>
+                <div class="actions">
+                    <input type="text" id="searchName" placeholder="按套餐名称搜索" style="width:180px">
+                    <button class="btn btn-default" onclick="currentPage=1;loadPage()">查询</button>
+                    <button class="btn btn-default" onclick="statusChange(1)">批量启售</button>
+                    <button class="btn btn-default" onclick="statusChange(0)">批量停售</button>
+                    <button class="btn btn-default" onclick="batchDelete()">批量删除</button>
+                    <button class="btn btn-primary" onclick="openDialog()">+ 新增套餐</button>
+                </div>
+            </div>
+
+            <table>
+                <thead>
+                <tr>
+                    <th style="width:36px"><input type="checkbox" id="checkAll" onclick="toggleAll(this)"></th>
+                    <th style="width:80px">图片</th>
+                    <th>套餐名称</th>
+                    <th style="width:130px">套餐分类</th>
+                    <th style="width:90px">套餐价</th>
+                    <th style="width:90px">售卖状态</th>
+                    <th style="width:160px">更新时间</th>
+                    <th style="width:180px">操作</th>
+                </tr>
+                </thead>
+                <tbody id="tbody">
+                <tr><td colspan="8" class="empty">加载中...</td></tr>
+                </tbody>
+            </table>
+
+            <div class="pager">
+                <span id="pagerInfo">共 0 条</span>
+                <button id="prevBtn" onclick="goPage(currentPage - 1)">上一页</button>
+                <span id="pageNo">1 / 1</span>
+                <button id="nextBtn" onclick="goPage(currentPage + 1)">下一页</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 新增 / 修改套餐 -->
+<div class="mask" id="mask">
+    <div class="dialog">
+        <h3 id="dialogTitle">新增套餐</h3>
+        <div class="body">
+            <div class="row">
+                <label>套餐名称</label>
+                <div class="ctrl"><input type="text" id="formName" placeholder="请输入套餐名称" maxlength="20"></div>
+            </div>
+            <div class="row">
+                <label>套餐分类</label>
+                <div class="ctrl"><select id="formCategory"></select></div>
+            </div>
+            <div class="row">
+                <label>套餐价格</label>
+                <div class="ctrl"><input type="number" id="formPrice" step="0.01" min="0" placeholder="如 98.00"></div>
+            </div>
+            <div class="row">
+                <label>图片</label>
+                <div class="ctrl">
+                    <div class="upload-box">
+                        <div class="preview" id="preview">未选择</div>
+                        <div>
+                            <input type="file" id="fileInput" accept="image/*" style="display:none" onchange="uploadImage()">
+                            <button class="btn btn-default" onclick="document.getElementById('fileInput').click()">上传图片</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="row">
+                <label>套餐描述</label>
+                <div class="ctrl"><input type="text" id="formDesc" placeholder="选填"></div>
+            </div>
+            <div class="row">
+                <label>包含菜品</label>
+                <div class="ctrl">
+                    <button class="btn btn-default" onclick="openDishPicker()">+ 添加菜品</button>
+                    <table class="selected-table" id="selectedTable"></table>
+                </div>
+            </div>
+        </div>
+        <div class="form-msg" id="formMsg"></div>
+        <div class="footer">
+            <button class="btn btn-default" onclick="closeDialog()">取消</button>
+            <button class="btn btn-primary" onclick="save()">保存</button>
+        </div>
+    </div>
+</div>
+
+<!-- 添加菜子弹窗 -->
+<div class="mask" id="dishMask">
+    <div class="dialog small">
+        <h3>添加菜品</h3>
+        <div class="body">
+            <div class="row">
+                <label>菜品分类</label>
+                <div class="ctrl"><select id="pickerCategory" onchange="loadPickerDishes()"></select></div>
+            </div>
+            <div class="dish-picker-list" id="pickerList"></div>
+        </div>
+        <div class="footer">
+            <button class="btn btn-default" onclick="closeDishPicker()">取消</button>
+            <button class="btn btn-primary" onclick="confirmDishPicker()">确定</button>
+        </div>
+    </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+    // ============ 通用 ============
+    async function api(url, options = {}) {
+        const res = await fetch(url, Object.assign({
+            headers: { 'Content-Type': 'application/json;charset=UTF-8' }
+        }, options));
+        const data = await res.json();
+        if (data.msg === 'NOTLOGIN') { location.href = '/login.html'; throw new Error('未登录'); }
+        return data;
+    }
+    function toast(t) {
+        const el = document.getElementById('toast');
+        el.textContent = t; el.classList.add('show');
+        setTimeout(() => el.classList.remove('show'), 1800);
+    }
+    function escapeHtml(s) {
+        return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    }
+
+    const employee = JSON.parse(localStorage.getItem('employee') || 'null');
+    if (!employee) location.href = '/login.html';
+    else document.getElementById('currentUser').textContent = employee.name || employee.username;
+
+    async function logout() {
+        await api('/employee/logout', { method: 'POST' });
+        localStorage.removeItem('employee');
+        location.href = '/login.html';
+    }
+
+    // ============ 列表 ============
+    let currentPage = 1;
+    const pageSize = 5;
+    let totalPages = 1;
+
+    async function loadPage() {
+        const name = document.getElementById('searchName').value.trim();
+        let url = '/setmeal/page?page=' + currentPage + '&pageSize=' + pageSize;
+        if (name) url += '&name=' + encodeURIComponent(name);
+
+        const data = await api(url);
+        if (data.code !== 1) { toast(data.msg || '查询失败'); return; }
+
+        const page = data.data;
+        const records = page.records || [];
+        totalPages = page.pages || 1;
+
+        const tbody = document.getElementById('tbody');
+        if (records.length === 0) {
+            tbody.innerHTML = '<tr><td colspan="8" class="empty">暂无套餐数据</td></tr>';
+        } else {
+            tbody.innerHTML = records.map(function (item) {
+                const img = item.image
+                    ? '<img class="thumb" src="/common/download?name=' + encodeURIComponent(item.image) + '" onerror="this.style.visibility=\'hidden\'">'
+                    : '<div class="thumb"></div>';
+                const statusHtml = item.status === 1
+                    ? '<span class="status-on">● 启售</span>'
+                    : '<span class="status-off">● 停售</span>';
+                const time = (item.updateTime || '').replace('T', ' ').substring(0, 19);
+                const toggleBtn = item.status === 1
+                    ? '<button class="btn-link" onclick="statusChange(0, \'' + item.id + '\')">停售</button>'
+                    : '<button class="btn-link" onclick="statusChange(1, \'' + item.id + '\')">启售</button>';
+                return '<tr>' +
+                    '<td><input type="checkbox" class="rowCheck" value="' + item.id + '"></td>' +
+                    '<td>' + img + '</td>' +
+                    '<td>' + escapeHtml(item.name) + '</td>' +
+                    '<td>' + escapeHtml(item.categoryName || '-') + '</td>' +
+                    '<td>￥' + Number(item.price).toFixed(2) + '</td>' +
+                    '<td>' + statusHtml + '</td>' +
+                    '<td>' + time + '</td>' +
+                    '<td>' +
+                    '<button class="btn-link" onclick="openDialog(\'' + item.id + '\')">修改</button>' +
+                    toggleBtn +
+                    '<button class="btn-link danger" onclick="delOne(\'' + item.id + '\', \'' + escapeHtml(item.name) + '\')">删除</button>' +
+                    '</td></tr>';
+            }).join('');
+        }
+
+        document.getElementById('checkAll').checked = false;
+        document.getElementById('pagerInfo').textContent = '共 ' + page.total + ' 条';
+        document.getElementById('pageNo').textContent = currentPage + ' / ' + (totalPages || 1);
+        document.getElementById('prevBtn').disabled = currentPage <= 1;
+        document.getElementById('nextBtn').disabled = currentPage >= totalPages;
+    }
+
+    function goPage(p) {
+        if (p < 1 || p > totalPages || p === currentPage) return;
+        currentPage = p; loadPage();
+    }
+    function toggleAll(el) {
+        document.querySelectorAll('.rowCheck').forEach(c => c.checked = el.checked);
+    }
+    function checkedIds() {
+        return Array.from(document.querySelectorAll('.rowCheck:checked')).map(c => c.value);
+    }
+
+    // ============ 弹窗 ============
+    let editingId = null;
+    let currentImage = '';
+    let selectedDishes = [];   // [{dishId,name,price,copies}]
+
+    async function loadCategories() {
+        const data = await api('/category/list?type=2');   // 2 = 套餐分类
+        document.getElementById('formCategory').innerHTML =
+            (data.data || []).map(c => '<option value="' + c.id + '">' + escapeHtml(c.name) + '</option>').join('');
+    }
+
+    async function openDialog(id) {
+        editingId = id || null;
+        currentImage = '';
+        selectedDishes = [];
+        document.getElementById('dialogTitle').textContent = id ? '修改套餐' : '新增套餐';
+        document.getElementById('formMsg').textContent = '';
+        document.getElementById('preview').innerHTML = '未选择';
+        document.getElementById('fileInput').value = '';
+
+        await loadCategories();
+
+        if (id) {
+            const data = await api('/setmeal/' + id);
+            if (data.code === 1) {
+                const s = data.data;
+                document.getElementById('formName').value = s.name || '';
+                document.getElementById('formCategory').value = s.categoryId;
+                document.getElementById('formPrice').value = s.price;
+                document.getElementById('formDesc').value = s.description || '';
+                if (s.image) setPreview(s.image);
+                selectedDishes = (s.setmealDishes || []).map(d => ({
+                    dishId: d.dishId, name: d.name, price: d.price, copies: d.copies
+                }));
+            }
+        } else {
+            document.getElementById('formName').value = '';
+            document.getElementById('formPrice').value = '';
+            document.getElementById('formDesc').value = '';
+        }
+        renderSelected();
+        document.getElementById('mask').classList.add('show');
+    }
+
+    function closeDialog() { document.getElementById('mask').classList.remove('show'); }
+
+    function setPreview(fileName) {
+        currentImage = fileName;
+        document.getElementById('preview').innerHTML =
+            '<img src="/common/download?name=' + encodeURIComponent(fileName) + '">';
+    }
+
+    async function uploadImage() {
+        const input = document.getElementById('fileInput');
+        if (!input.files.length) return;
+        const formData = new FormData();
+        formData.append('file', input.files[0]);
+        try {
+            const res = await fetch('/common/upload', { method: 'POST', body: formData });
+            const data = await res.json();
+            if (data.code === 1) { setPreview(data.data); toast('图片上传成功'); }
+            else toast(data.msg || '上传失败');
+        } catch (e) { toast('上传异常：' + e.message); }
+    }
+
+    // ============ 选择菜品 ============
+    async function openDishPicker() {
+        const data = await api('/category/list?type=1');   // 1 = 菜品分类
+        document.getElementById('pickerCategory').innerHTML =
+            (data.data || []).map(c => '<option value="' + c.id + '">' + escapeHtml(c.name) + '</option>').join('');
+        await loadPickerDishes();
+        document.getElementById('dishMask').classList.add('show');
+    }
+
+    function closeDishPicker() { document.getElementById('dishMask').classList.remove('show'); }
+
+    async function loadPickerDishes() {
+        const categoryId = document.getElementById('pickerCategory').value;
+        if (!categoryId) { document.getElementById('pickerList').innerHTML = ''; return; }
+        const data = await api('/dish/list?categoryId=' + categoryId + '&status=1');
+        const list = data.data || [];
+        document.getElementById('pickerList').innerHTML = list.length === 0
+            ? '<div class="dish-picker-item" style="color:#bbb">该分类下没有启售中的菜品</div>'
+            : list.map(d =>
+                '<div class="dish-picker-item">' +
+                '<input type="checkbox" class="pickCheck" value="' + d.id + '" data-name="' + escapeHtml(d.name) + '" data-price="' + d.price + '">' +
+                '<span class="name">' + escapeHtml(d.name) + '</span>' +
+                '<span class="price">￥' + Number(d.price).toFixed(2) + '</span>' +
+                '<input type="number" class="pickCopies" value="1" min="1" style="display:none">' +
+                '</div>').join('');
+    }
+
+    async function confirmDishPicker() {
+        document.querySelectorAll('.pickCheck:checked').forEach(function (cb) {
+            const copiesInput = cb.parentNode.querySelector('.pickCopies');
+            const dishId = cb.value;
+            const exist = selectedDishes.find(d => d.dishId == dishId);
+            if (exist) return;
+            selectedDishes.push({
+                dishId: dishId,
+                name: cb.dataset.name,
+                price: Number(cb.dataset.price),
+                copies: 1
+            });
+        });
+        renderSelected();
+        closeDishPicker();
+    }
+
+    function renderSelected() {
+        const table = document.getElementById('selectedTable');
+        if (selectedDishes.length === 0) {
+            table.innerHTML = '<tr><td style="color:#bbb;padding:8px">还没有添加菜品</td></tr>';
+            return;
+        }
+        table.innerHTML = '<tr><th>菜品名称</th><th style="width:90px">原价</th><th style="width:90px">份数</th><th style="width:70px">操作</th></tr>' +
+            selectedDishes.map((d, i) =>
+                '<tr><td>' + escapeHtml(d.name) + '</td>' +
+                '<td>￥' + Number(d.price).toFixed(2) + '</td>' +
+                '<td><input type="number" min="1" value="' + d.copies + '" style="width:60px;height:28px" onchange="selectedDishes[' + i + '].copies=Number(this.value)||1"></td>' +
+                '<td><button class="btn-link danger" onclick="selectedDishes.splice(' + i + ',1);renderSelected()">删除</button></td>' +
+                '</tr>').join('');
+    }
+
+    // ============ 保存 ============
+    async function save() {
+        const formMsg = document.getElementById('formMsg');
+        formMsg.textContent = '';
+
+        const name = document.getElementById('formName').value.trim();
+        const categoryId = document.getElementById('formCategory').value;
+        const price = document.getElementById('formPrice').value;
+        const description = document.getElementById('formDesc').value.trim();
+
+        if (!name) { formMsg.textContent = '请输入套餐名称'; return; }
+        if (!categoryId) { formMsg.textContent = '请选择套餐分类'; return; }
+        if (!price || Number(price) <= 0) { formMsg.textContent = '请输入正确的价格'; return; }
+        if (selectedDishes.length === 0) { formMsg.textContent = '请至少添加一个菜品'; return; }
+
+        const body = {
+            name: name,
+            categoryId: categoryId,
+            price: Number(price),
+            description: description,
+            image: currentImage,
+            status: 1,
+            setmealDishes: selectedDishes.map(d => ({
+                dishId: d.dishId, name: d.name, price: d.price, copies: d.copies
+            }))
+        };
+
+        let data;
+        if (editingId) {
+            body.id = editingId;
+            data = await api('/setmeal', { method: 'PUT', body: JSON.stringify(body) });
+        } else {
+            data = await api('/setmeal', { method: 'POST', body: JSON.stringify(body) });
+        }
+
+        if (data.code === 1) {
+            closeDialog();
+            toast(editingId ? '修改成功' : '新增成功');
+            loadPage();
+        } else {
+            formMsg.textContent = data.msg || '保存失败';
+        }
+    }
+
+    // ============ 状态 / 删除 ============
+    async function statusChange(status, id) {
+        const ids = id ? [id] : checkedIds();
+        if (ids.length === 0) { toast('请先勾选套餐'); return; }
+        const data = await api('/setmeal/status/' + status + '?ids=' + ids.join(','), { method: 'POST' });
+        if (data.code === 1) { toast('状态修改成功'); loadPage(); }
+        else alert(data.msg || '操作失败');
+    }
+
+    async function delOne(id, name) {
+        if (!confirm('确定删除套餐「' + name + '」吗？')) return;
+        const data = await api('/setmeal?ids=' + id, { method: 'DELETE' });
+        if (data.code === 1) {
+            toast('删除成功');
+            if (currentPage > 1) currentPage--;
+            loadPage();
+        } else alert(data.msg || '删除失败');
+    }
+
+    async function batchDelete() {
+        const ids = checkedIds();
+        if (ids.length === 0) { toast('请先勾选套餐'); return; }
+        if (!confirm('确定删除选中的 ' + ids.length + ' 个套餐吗？')) return;
+        const data = await api('/setmeal?ids=' + ids.join(','), { method: 'DELETE' });
+        if (data.code === 1) { toast('删除成功'); currentPage = 1; loadPage(); }
+        else alert(data.msg || '删除失败');
+    }
+
+    loadPage();
+</script>
+</body>
+</html>

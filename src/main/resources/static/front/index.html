@@ -1,0 +1,450 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>瑞吉外卖 · 点餐</title>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+        body { font-family: "Microsoft YaHei", "PingFang SC", Arial, sans-serif; background: #f5f5f5; display: flex; justify-content: center; }
+        .phone { width: 100%; max-width: 430px; background: #fff; height: 100vh; display: flex; flex-direction: column; position: relative; overflow: hidden; }
+
+        /* 顶部地址 */
+        .topbar { background: #ff8a00; color: #fff; padding: 12px 14px; }
+        .topbar .addr { display: flex; align-items: center; gap: 8px; font-size: 14px; cursor: pointer; }
+        .topbar .addr .txt { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .topbar .addr .arrow { font-size: 12px; opacity: .85; }
+        .topbar .hello { font-size: 12px; opacity: .9; margin-top: 6px; }
+
+        /* 主体：左分类 + 右菜品 */
+        .body { flex: 1; display: flex; overflow: hidden; }
+        .cats { width: 92px; background: #fafafa; overflow-y: auto; }
+        .cat {
+            padding: 14px 8px; font-size: 13px; color: #555; text-align: center; cursor: pointer;
+            border-left: 3px solid transparent; line-height: 1.4;
+        }
+        .cat.active { background: #fff; color: #ff8a00; font-weight: bold; border-left-color: #ff8a00; }
+        .cat .type { display: block; font-size: 10px; color: #bbb; }
+        .cat.active .type { color: #ffb347; }
+
+        .dishes { flex: 1; overflow-y: auto; padding: 10px 12px 90px; }
+        .cat-title { font-size: 13px; color: #999; margin: 6px 0 10px; }
+        .dish {
+            display: flex; gap: 10px; padding: 10px 0; border-bottom: 1px solid #f5f5f5;
+        }
+        .dish img, .dish .noimg {
+            width: 72px; height: 72px; border-radius: 8px; object-fit: cover; background: #f7f7f7; flex-shrink: 0;
+            display: flex; align-items: center; justify-content: center; color: #ccc; font-size: 11px;
+        }
+        .dish .info { flex: 1; min-width: 0; display: flex; flex-direction: column; justify-content: space-between; }
+        .dish .name { font-size: 15px; color: #333; }
+        .dish .desc { font-size: 11px; color: #aaa; margin-top: 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .dish .bottom { display: flex; align-items: center; justify-content: space-between; margin-top: 6px; }
+        .dish .price { color: #e6700a; font-size: 15px; font-weight: bold; }
+        .dish .price small { font-size: 11px; }
+        .plus {
+            width: 26px; height: 26px; border-radius: 50%; background: #ff8a00; color: #fff;
+            border: none; font-size: 18px; line-height: 1; cursor: pointer;
+        }
+        .tag-setmeal { font-size: 10px; color: #1d7fd6; background: #e8f4ff; padding: 1px 5px; border-radius: 3px; margin-left: 6px; }
+
+        /* 购物车栏 */
+        .cartbar {
+            position: absolute; bottom: 0; left: 0; right: 0; height: 56px; background: #3d3d3d;
+            display: flex; align-items: center; padding: 0 14px; color: #fff;
+        }
+        .cartbar .icon {
+            width: 46px; height: 46px; border-radius: 50%; background: #ff8a00;
+            display: flex; align-items: center; justify-content: center; font-size: 20px;
+            margin-top: -18px; position: relative; cursor: pointer;
+        }
+        .cartbar .badge {
+            position: absolute; top: -4px; right: -4px; min-width: 18px; height: 18px; border-radius: 9px;
+            background: #e64340; color: #fff; font-size: 11px; display: flex; align-items: center; justify-content: center; padding: 0 4px;
+        }
+        .cartbar .sum { flex: 1; margin-left: 12px; font-size: 16px; font-weight: bold; }
+        .cartbar .sum small { font-size: 11px; font-weight: normal; opacity: .7; }
+        .cartbar .go {
+            background: #ff8a00; color: #fff; border: none; height: 38px; padding: 0 22px;
+            border-radius: 19px; font-size: 15px; cursor: pointer;
+        }
+        .cartbar .go:disabled { background: #666; color: #aaa; cursor: not-allowed; }
+
+        /* 购物车抽屉 */
+        .drawer-mask { position: absolute; inset: 0; background: rgba(0,0,0,.4); display: none; z-index: 10; }
+        .drawer-mask.show { display: block; }
+        .drawer {
+            position: absolute; left: 0; right: 0; bottom: 0; background: #fff; border-radius: 12px 12px 0 0;
+            max-height: 62%; display: flex; flex-direction: column; z-index: 11; transform: translateY(100%); transition: transform .22s;
+        }
+        .drawer.show { transform: translateY(0); }
+        .drawer .head { display: flex; justify-content: space-between; align-items: center; padding: 12px 14px; border-bottom: 1px solid #f5f5f5; font-size: 14px; }
+        .drawer .head .clear { font-size: 12px; color: #999; cursor: pointer; }
+        .drawer .items { overflow-y: auto; padding: 4px 14px; }
+        .citem { display: flex; align-items: center; gap: 10px; padding: 10px 0; border-bottom: 1px solid #f7f7f7; }
+        .citem .nm { flex: 1; font-size: 14px; }
+        .citem .fl { font-size: 11px; color: #aaa; display: block; margin-top: 2px; }
+        .citem .pr { color: #e6700a; font-size: 14px; }
+        .stepper { display: flex; align-items: center; gap: 8px; }
+        .stepper button {
+            width: 22px; height: 22px; border-radius: 50%; border: 1px solid #ffb347; background: #fff; color: #ff8a00;
+            font-size: 14px; line-height: 1; cursor: pointer;
+        }
+        .stepper button.minus { border-color: #ddd; color: #999; }
+        .stepper .num { font-size: 13px; min-width: 14px; text-align: center; }
+
+        /* 口味弹窗 */
+        .flavor-mask { position: absolute; inset: 0; background: rgba(0,0,0,.4); display: none; align-items: flex-end; z-index: 20; }
+        .flavor-mask.show { display: flex; }
+        .flavor-sheet { width: 100%; background: #fff; border-radius: 12px 12px 0 0; padding: 16px 14px 20px; }
+        .flavor-sheet h3 { font-size: 15px; margin-bottom: 4px; }
+        .flavor-sheet .sub { font-size: 12px; color: #999; margin-bottom: 12px; }
+        .fgroup { margin-bottom: 12px; }
+        .fgroup .gname { font-size: 13px; color: #666; margin-bottom: 8px; }
+        .fvals { display: flex; flex-wrap: wrap; gap: 8px; }
+        .fval {
+            font-size: 12px; padding: 5px 12px; border-radius: 14px; background: #f5f5f5; color: #555; cursor: pointer;
+            border: 1px solid transparent;
+        }
+        .fval.on { background: #fff7e8; color: #ff8a00; border-color: #ffb347; }
+        .flavor-sheet .btns { display: flex; gap: 10px; margin-top: 16px; }
+        .flavor-sheet .btns button { flex: 1; height: 42px; border-radius: 21px; border: none; font-size: 15px; cursor: pointer; }
+        .flavor-sheet .btns .cancel { background: #f2f2f2; color: #666; }
+        .flavor-sheet .btns .ok { background: #ff8a00; color: #fff; }
+
+        .toast {
+            position: absolute; top: 45%; left: 50%; transform: translateX(-50%);
+            background: rgba(0,0,0,.8); color: #fff; padding: 10px 18px; border-radius: 6px;
+            font-size: 14px; opacity: 0; transition: opacity .25s; pointer-events: none; z-index: 50;
+        }
+        .toast.show { opacity: 1; }
+    </style>
+</head>
+<body>
+<div class="phone">
+    <div class="topbar">
+        <div class="addr" onclick="goAddress()">
+            <span>📍</span>
+            <span class="txt" id="addrText">请选择收货地址</span>
+            <span class="arrow">›</span>
+        </div>
+        <div class="hello"><span id="hello">你好</span><span style="float:right;text-decoration:underline;cursor:pointer" onclick="logout()">退出登录</span></div>
+    </div>
+
+    <div class="body">
+        <div class="cats" id="cats"></div>
+        <div class="dishes" id="dishes">
+            <div class="cat-title">加载中...</div>
+        </div>
+    </div>
+
+    <div class="cartbar">
+        <div class="icon" onclick="toggleDrawer()">🛒<span class="badge" id="badge" style="display:none">0</span></div>
+        <div class="sum"><small>￥</small><span id="total">0.00</span></div>
+        <button class="go" id="goBtn" onclick="goCheckout()" disabled>去结算</button>
+    </div>
+
+    <div class="drawer-mask" id="drawerMask" onclick="toggleDrawer()"></div>
+    <div class="drawer" id="drawer">
+        <div class="head">
+            <span>购物车</span>
+            <span class="clear" onclick="clearCart()">清空</span>
+        </div>
+        <div class="items" id="cartItems"></div>
+    </div>
+
+    <!-- 口味选择 -->
+    <div class="flavor-mask" id="flavorMask">
+        <div class="flavor-sheet">
+            <h3 id="fTitle">选择口味</h3>
+            <div class="sub">请选择口味后加入购物车</div>
+            <div id="fGroups"></div>
+            <div class="btns">
+                <button class="cancel" onclick="closeFlavor()">取消</button>
+                <button class="ok" onclick="confirmFlavor()">加入购物车</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="toast" id="toast"></div>
+</div>
+
+<script>
+    async function api(url, options = {}) {
+        const res = await fetch(url, Object.assign({
+            headers: { 'Content-Type': 'application/json;charset=UTF-8' }
+        }, options));
+        const data = await res.json();
+        if (data.msg === 'NOTLOGIN') { location.href = '/front/login.html'; throw new Error('未登录'); }
+        return data;
+    }
+    function toast(t) {
+        const el = document.getElementById('toast');
+        el.textContent = t; el.classList.add('show');
+        setTimeout(() => el.classList.remove('show'), 1500);
+    }
+    function escapeHtml(s) {
+        return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    }
+
+    const user = JSON.parse(localStorage.getItem('user') || 'null');
+    if (!user) location.href = '/front/login.html';
+    document.getElementById('hello').textContent = '你好，' + ((user && (user.name || user.phone)) || '');
+
+    function goAddress() { location.href = '/front/address.html'; }
+
+    // 练习 3：用户端退出登录 —— 先让服务端销毁 Session，再清本地
+    async function logout() {
+        try { await api('/user/logout', { method: 'POST' }); } catch (e) { }
+        localStorage.removeItem('user');
+        location.href = '/front/login.html';
+    }
+    function goCheckout() {
+        if (cart.length === 0) return;
+        location.href = '/front/checkout.html';
+    }
+
+    // ============ 默认地址 ============
+    async function loadDefaultAddress() {
+        const data = await api('/addressBook/default');
+        const el = document.getElementById('addrText');
+        if (data.code === 1 && data.data) {
+            el.textContent = data.data.detail;
+        } else {
+            el.textContent = '请选择收货地址';
+        }
+    }
+
+    // ============ 分类 + 菜品 ============
+    let categories = [];
+    let currentCatId = null;
+    let pickingDish = null;      // 正在选口味的菜品
+    let pickedFlavors = {};      // { 口味名: 值 }
+
+    async function loadCategories() {
+        const data = await api('/category/list');
+        categories = data.data || [];
+        const box = document.getElementById('cats');
+        box.innerHTML = categories.map(function (c, i) {
+            return '<div class="cat' + (i === 0 ? ' active' : '') + '" data-id="' + c.id + '" data-type="' + c.type + '" onclick="selectCat(this)">' +
+                escapeHtml(c.name) + '<span class="type">' + (c.type === 1 ? '菜品' : '套餐') + '</span></div>';
+        }).join('');
+
+        if (categories.length > 0) {
+            currentCatId = categories[0].id;
+            await loadDishes(categories[0]);
+        }
+    }
+
+    function selectCat(el) {
+        document.querySelectorAll('.cat').forEach(c => c.classList.remove('active'));
+        el.classList.add('active');
+        const cat = categories.find(c => c.id == el.dataset.id);
+        loadDishes(cat);
+    }
+
+    async function loadDishes(cat) {
+        const box = document.getElementById('dishes');
+        box.innerHTML = '<div class="cat-title">加载中...</div>';
+        currentCatId = cat.id;
+
+        if (cat.type === 1) {
+            const data = await api('/dish/list?categoryId=' + cat.id + '&status=1');
+            const dishes = data.data || [];
+            if (dishes.length === 0) {
+                box.innerHTML = '<div class="cat-title">该分类下暂无菜品</div>';
+                return;
+            }
+            box.innerHTML = '<div class="cat-title">' + escapeHtml(cat.name) + '</div>' + dishes.map(function (d, i) {
+                const img = d.image
+                    ? '<img src="/common/download?name=' + encodeURIComponent(d.image) + '" onerror="this.style.visibility=\'hidden\'">'
+                    : '<div class="noimg">暂无图片</div>';
+                return '<div class="dish">' + img +
+                    '<div class="info"><div><div class="name">' + escapeHtml(d.name) + '</div>' +
+                    '<div class="desc">' + escapeHtml(d.description || '') + '</div></div>' +
+                    '<div class="bottom"><span class="price"><small>￥</small>' + Number(d.price).toFixed(2) + '</span>' +
+                    '<button class="plus" onclick="clickDish(' + i + ')">+</button></div></div></div>';
+            }).join('');
+            window.currentDishes = dishes;
+        } else {
+            const data = await api('/setmeal/list?categoryId=' + cat.id + '&status=1');
+            const setmeals = data.data || [];
+            if (setmeals.length === 0) {
+                box.innerHTML = '<div class="cat-title">该分类下暂无套餐</div>';
+                return;
+            }
+            box.innerHTML = '<div class="cat-title">' + escapeHtml(cat.name) + '</div>' + setmeals.map(function (s, i) {
+                const img = s.image
+                    ? '<img src="/common/download?name=' + encodeURIComponent(s.image) + '" onerror="this.style.visibility=\'hidden\'">'
+                    : '<div class="noimg">暂无图片</div>';
+                return '<div class="dish">' + img +
+                    '<div class="info"><div><div class="name">' + escapeHtml(s.name) + '<span class="tag-setmeal">套餐</span></div>' +
+                    '<div class="desc">' + escapeHtml(s.description || '') + '</div></div>' +
+                    '<div class="bottom"><span class="price"><small>￥</small>' + Number(s.price).toFixed(2) + '</span>' +
+                    '<button class="plus" onclick="clickSetmeal(' + i + ')">+</button></div></div></div>';
+            }).join('');
+            window.currentSetmeals = setmeals;
+        }
+    }
+
+    function clickDish(i) {
+        const dish = window.currentDishes[i];
+        const flavors = dish.flavors || [];
+        if (flavors.length === 0) {
+            addToCart({ dishId: dish.id, name: dish.name, image: dish.image, amount: dish.price, dishFlavor: null });
+            return;
+        }
+        // 有口味 -> 弹选择框
+        pickingDish = dish;
+        pickedFlavors = {};
+        document.getElementById('fTitle').textContent = dish.name;
+        document.getElementById('fGroups').innerHTML = flavors.map(function (f, gi) {
+            let values = [];
+            try { values = JSON.parse(f.value || '[]'); } catch (e) { values = []; }
+            return '<div class="fgroup"><div class="gname">' + escapeHtml(f.name) + '</div><div class="fvals">' +
+                values.map(v => '<span class="fval" data-g="' + gi + '" data-gname="' + escapeHtml(f.name) + '" data-v="' + escapeHtml(v) + '" onclick="pickFlavor(this)">' + escapeHtml(v) + '</span>').join('') +
+                '</div></div>';
+        }).join('');
+        document.getElementById('flavorMask').classList.add('show');
+    }
+
+    function pickFlavor(el) {
+        const g = el.dataset.g;
+        // 同一口味组只能选一个
+        document.querySelectorAll('.fval[data-g="' + g + '"]').forEach(x => x.classList.remove('on'));
+        el.classList.add('on');
+        pickedFlavors[el.dataset.gname] = el.dataset.v;
+    }
+
+    function closeFlavor() {
+        document.getElementById('flavorMask').classList.remove('show');
+        pickingDish = null;
+    }
+
+    function confirmFlavor() {
+        if (!pickingDish) return;
+        const parts = [];
+        document.querySelectorAll('#fGroups .fgroup').forEach(function (g) {
+            const name = g.querySelector('.gname').textContent;
+            const on = g.querySelector('.fval.on');
+            if (on) parts.push(name + ':' + on.dataset.v);
+        });
+        addToCart({
+            dishId: pickingDish.id,
+            name: pickingDish.name,
+            image: pickingDish.image,
+            amount: pickingDish.price,
+            dishFlavor: parts.length ? parts.join(',') : null
+        });
+        closeFlavor();
+    }
+
+    function clickSetmeal(i) {
+        const s = window.currentSetmeals[i];
+        addToCart({ setmealId: s.id, name: s.name, image: s.image, amount: s.price, dishFlavor: null });
+    }
+
+    // ============ 购物车 ============
+    let cart = [];
+
+    async function addToCart(item) {
+        const body = {
+            name: item.name,
+            image: item.image,
+            amount: item.amount
+        };
+        if (item.dishId) body.dishId = item.dishId;
+        if (item.setmealId) body.setmealId = item.setmealId;
+        if (item.dishFlavor) body.dishFlavor = item.dishFlavor;
+
+        const data = await api('/shoppingCart/add', { method: 'POST', body: JSON.stringify(body) });
+        if (data.code === 1) {
+            toast('已加入购物车');
+            loadCart();
+        } else {
+            toast(data.msg || '加入失败');
+        }
+    }
+
+    async function loadCart() {
+        const data = await api('/shoppingCart/list');
+        cart = data.data || [];
+        renderCart();
+    }
+
+    function renderCart() {
+        const totalCount = cart.reduce((s, i) => s + i.number, 0);
+        const totalAmount = cart.reduce((s, i) => s + Number(i.amount) * i.number, 0);
+
+        const badge = document.getElementById('badge');
+        badge.textContent = totalCount;
+        badge.style.display = totalCount > 0 ? 'flex' : 'none';
+
+        document.getElementById('total').textContent = totalAmount.toFixed(2);
+        document.getElementById('goBtn').disabled = totalCount === 0;
+
+        const box = document.getElementById('cartItems');
+        if (cart.length === 0) {
+            box.innerHTML = '<div style="padding:30px 0;text-align:center;color:#bbb;font-size:13px">购物车还是空的</div>';
+        } else {
+            box.innerHTML = cart.map(function (i, idx) {
+                return '<div class="citem">' +
+                    '<div class="nm">' + escapeHtml(i.name) +
+                    (i.dishFlavor ? '<span class="fl">' + escapeHtml(i.dishFlavor) + '</span>' : '') + '</div>' +
+                    '<span class="pr">￥' + (Number(i.amount) * i.number).toFixed(2) + '</span>' +
+                    '<div class="stepper">' +
+                    '<button class="minus" onclick="subItem(' + idx + ')">−</button>' +
+                    '<span class="num">' + i.number + '</span>' +
+                    '<button onclick="addAgain(' + idx + ')">+</button>' +
+                    '</div></div>';
+            }).join('');
+        }
+    }
+
+    function toggleDrawer() {
+        document.getElementById('drawer').classList.toggle('show');
+        document.getElementById('drawerMask').classList.toggle('show');
+    }
+
+    function closeDrawer() {
+        document.getElementById('drawer').classList.remove('show');
+        document.getElementById('drawerMask').classList.remove('show');
+    }
+
+    async function addAgain(idx) {
+        const i = cart[idx];
+        const body = { name: i.name, image: i.image, amount: i.amount };
+        if (i.dishId) body.dishId = i.dishId;
+        if (i.setmealId) body.setmealId = i.setmealId;
+        if (i.dishFlavor) body.dishFlavor = i.dishFlavor;
+        await api('/shoppingCart/add', { method: 'POST', body: JSON.stringify(body) });
+        loadCart();
+    }
+
+    async function subItem(idx) {
+        const i = cart[idx];
+        const body = {};
+        if (i.dishId) body.dishId = i.dishId;
+        if (i.setmealId) body.setmealId = i.setmealId;
+        if (i.dishFlavor) body.dishFlavor = i.dishFlavor;
+        await api('/shoppingCart/sub', { method: 'POST', body: JSON.stringify(body) });
+        loadCart();
+    }
+
+    async function clearCart() {
+        if (!confirm('确定清空购物车吗？')) return;
+        await api('/shoppingCart/clean', { method: 'DELETE' });
+        toast('购物车已清空');
+        loadCart();
+    }
+
+    // ============ 初始化 ============
+    (async function init() {
+        await loadDefaultAddress();
+        await loadCategories();
+        await loadCart();
+    })();
+</script>
+</body>
+</html>

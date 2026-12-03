@@ -1,0 +1,410 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>瑞吉外卖 · 后台管理</title>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body { font-family: "Microsoft YaHei", "PingFang SC", Arial, sans-serif; background: #f3f4f6; color: #333; font-size: 14px; }
+
+        /* 顶栏 */
+        .header {
+            height: 56px; background: #fff; display: flex; align-items: center;
+            justify-content: space-between; padding: 0 20px;
+            box-shadow: 0 1px 4px rgba(0,0,0,.06); position: relative; z-index: 5;
+        }
+        .header .brand { font-size: 18px; font-weight: bold; color: #ff8a00; letter-spacing: 1px; }
+        .header .user { display: flex; align-items: center; gap: 14px; font-size: 13px; color: #666; }
+        .header .user button {
+            padding: 6px 14px; font-size: 13px; color: #ff8a00; background: #fff;
+            border: 1px solid #ffb347; border-radius: 4px; cursor: pointer;
+        }
+        .header .user button:hover { background: #fff7e8; }
+
+        /* 布局 */
+        .layout { display: flex; min-height: calc(100vh - 56px); }
+        .sidebar { width: 190px; background: #fff; padding: 12px 0; box-shadow: 1px 0 4px rgba(0,0,0,.04); }
+        .sidebar .menu-item {
+            padding: 12px 22px; color: #555; cursor: pointer; border-left: 3px solid transparent;
+        }
+        .sidebar .menu-item:hover { background: #fafafa; }
+        .sidebar .menu-item.active { color: #ff8a00; background: #fff7e8; border-left-color: #ff8a00; font-weight: bold; }
+        .sidebar .menu-item.disabled { color: #c0c4cc; cursor: not-allowed; }
+        .sidebar .menu-item.disabled:hover { background: transparent; }
+
+        .main { flex: 1; padding: 20px; }
+
+        .panel { background: #fff; border-radius: 8px; padding: 20px; box-shadow: 0 1px 6px rgba(0,0,0,.05); }
+        .panel-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 16px; }
+        .panel-header h2 { font-size: 16px; font-weight: bold; }
+        .panel-header .actions { display: flex; gap: 10px; }
+
+        .btn {
+            padding: 8px 16px; font-size: 13px; border-radius: 4px; cursor: pointer; border: 1px solid transparent;
+        }
+        .btn-primary { background: #ff8a00; color: #fff; }
+        .btn-primary:hover { background: #e67a00; }
+        .btn-default { background: #fff; color: #666; border-color: #dcdfe6; }
+        .btn-default:hover { color: #ff8a00; border-color: #ffb347; }
+        .btn-link { background: none; border: none; color: #ff8a00; cursor: pointer; padding: 0 6px; font-size: 13px; }
+        .btn-link.danger { color: #e64340; }
+        .btn-link:hover { text-decoration: underline; }
+
+        table { width: 100%; border-collapse: collapse; }
+        thead th {
+            text-align: left; font-size: 13px; color: #909399; font-weight: normal;
+            background: #fafafa; padding: 12px 10px; border-bottom: 1px solid #ebeef5;
+        }
+        tbody td { padding: 12px 10px; border-bottom: 1px solid #f2f2f2; font-size: 13px; }
+        tbody tr:hover { background: #fffdf7; }
+        .empty { text-align: center; color: #bbb; padding: 40px 0; }
+
+        .tag { display: inline-block; padding: 2px 8px; border-radius: 10px; font-size: 12px; }
+        .tag-dish { background: #e8f4ff; color: #1d7fd6; }
+        .tag-setmeal { background: #fff1e6; color: #e6700a; }
+
+        /* 分页 */
+        .pager { display: flex; align-items: center; justify-content: flex-end; gap: 10px; margin-top: 16px; font-size: 13px; color: #666; }
+        .pager button {
+            padding: 6px 12px; font-size: 13px; background: #fff; border: 1px solid #dcdfe6;
+            border-radius: 4px; cursor: pointer; color: #666;
+        }
+        .pager button:disabled { color: #c0c4cc; cursor: not-allowed; }
+        .pager button:not(:disabled):hover { color: #ff8a00; border-color: #ffb347; }
+
+        /* 弹窗 */
+        .mask {
+            position: fixed; inset: 0; background: rgba(0,0,0,.45);
+            display: none; align-items: center; justify-content: center; z-index: 20;
+        }
+        .mask.show { display: flex; }
+        .dialog { width: 440px; background: #fff; border-radius: 8px; overflow: hidden; }
+        .dialog h3 { font-size: 15px; padding: 16px 20px; border-bottom: 1px solid #f0f0f0; }
+        .dialog .body { padding: 20px; }
+        .dialog .row { display: flex; align-items: center; margin-bottom: 16px; }
+        .dialog .row label { width: 80px; font-size: 13px; color: #666; text-align: right; padding-right: 12px; }
+        .dialog .row input[type=text], .dialog .row input[type=number], .dialog .row input[type=password], .dialog .row select {
+            flex: 1; height: 36px; padding: 0 10px; font-size: 13px; border: 1px solid #dcdfe6; border-radius: 4px; outline: none;
+        }
+        .dialog .row input:focus, .dialog .row select:focus { border-color: #ffb347; }
+        .dialog .row .radios { flex: 1; display: flex; gap: 20px; font-size: 13px; color: #666; }
+        .dialog .footer { padding: 14px 20px; border-top: 1px solid #f0f0f0; text-align: right; display: flex; gap: 10px; justify-content: flex-end; }
+        .form-msg { color: #e64340; font-size: 13px; text-align: right; padding: 0 20px 10px; min-height: 20px; }
+
+        /* 轻提示 */
+        .toast {
+            position: fixed; top: 24px; left: 50%; transform: translateX(-50%);
+            background: rgba(0,0,0,.78); color: #fff; padding: 10px 20px; border-radius: 6px;
+            font-size: 13px; opacity: 0; transition: opacity .25s; z-index: 50; pointer-events: none;
+        }
+        .toast.show { opacity: 1; }
+    </style>
+</head>
+<body>
+
+<div class="header">
+    <div class="brand">瑞吉外卖 · 后台管理</div>
+    <div class="user">
+        <span>当前登录：<b id="currentUser">-</b></span>
+        <button id="pwdBtn">修改密码</button>
+        <button id="logoutBtn">退出登录</button>
+    </div>
+</div>
+
+<div class="layout">
+    <div class="sidebar">
+        <div class="menu-item active">分类管理</div>
+        <div class="menu-item" onclick="location.href='/dish.html'">菜品管理</div>
+        <div class="menu-item" onclick="location.href='/setmeal.html'">套餐管理</div>
+        <div class="menu-item" onclick="location.href='/orders.html'">订单明细</div>
+    </div>
+
+    <div class="main">
+        <div class="panel">
+            <div class="panel-header">
+                <h2>分类管理</h2>
+                <div class="actions">
+                    <button class="btn btn-primary" onclick="openDialog()">+ 新增分类</button>
+                    <button class="btn btn-default" onclick="loadPage()">刷新</button>
+                </div>
+            </div>
+
+            <table>
+                <thead>
+                <tr>
+                    <th style="width:60px">编号</th>
+                    <th>分类名称</th>
+                    <th style="width:120px">分类类型</th>
+                    <th style="width:90px">排序</th>
+                    <th style="width:170px">创建时间</th>
+                    <th style="width:140px">操作</th>
+                </tr>
+                </thead>
+                <tbody id="tbody">
+                <tr><td colspan="6" class="empty">加载中...</td></tr>
+                </tbody>
+            </table>
+
+            <div class="pager">
+                <span id="pagerInfo">共 0 条</span>
+                <button id="prevBtn" onclick="goPage(currentPage - 1)">上一页</button>
+                <span id="pageNo">1 / 1</span>
+                <button id="nextBtn" onclick="goPage(currentPage + 1)">下一页</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 新增 / 修改 弹窗 -->
+<div class="mask" id="mask">
+    <div class="dialog">
+        <h3 id="dialogTitle">新增分类</h3>
+        <div class="body">
+            <div class="row">
+                <label>分类名称</label>
+                <input type="text" id="formName" placeholder="请输入分类名称" maxlength="20">
+            </div>
+            <div class="row">
+                <label>分类类型</label>
+                <div class="radios">
+                    <label style="width:auto;text-align:left;padding:0">
+                        <input type="radio" name="type" value="1" checked> 菜品分类
+                    </label>
+                    <label style="width:auto;text-align:left;padding:0">
+                        <input type="radio" name="type" value="2"> 套餐分类
+                    </label>
+                </div>
+            </div>
+            <div class="row">
+                <label>排序</label>
+                <input type="number" id="formSort" value="0" min="0">
+            </div>
+        </div>
+        <div class="form-msg" id="formMsg"></div>
+        <div class="footer">
+            <button class="btn btn-default" onclick="closeDialog()">取消</button>
+            <button class="btn btn-primary" onclick="save()">确定</button>
+        </div>
+    </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<!-- 修改密码 -->
+<div class="mask" id="pwdMask">
+    <div class="dialog">
+        <h3>修改密码</h3>
+        <div class="body">
+            <div class="row">
+                <label>原密码</label>
+                <input type="password" id="oldPwd" placeholder="请输入原密码">
+            </div>
+            <div class="row">
+                <label>新密码</label>
+                <input type="password" id="newPwd" placeholder="至少 6 位">
+            </div>
+            <div class="row">
+                <label>确认新密码</label>
+                <input type="password" id="newPwd2" placeholder="再输入一次">
+            </div>
+        </div>
+        <div class="form-msg" id="pwdMsg"></div>
+        <div class="footer">
+            <button class="btn btn-default" onclick="closePwd()">取消</button>
+            <button class="btn btn-primary" onclick="savePwd()">确定</button>
+        </div>
+    </div>
+</div>
+
+<script>
+    // ============ 通用请求封装 ============
+    async function api(url, options = {}) {
+        const res = await fetch(url, Object.assign({
+            headers: { 'Content-Type': 'application/json;charset=UTF-8' }
+        }, options));
+        const data = await res.json();
+        // 未登录 -> 跳回登录页（对应书上过滤器返回 NOTLOGIN 的处理）
+        if (data.msg === 'NOTLOGIN') {
+            location.href = '/login.html';
+            throw new Error('未登录');
+        }
+        return data;
+    }
+
+    function toast(text) {
+        const el = document.getElementById('toast');
+        el.textContent = text;
+        el.classList.add('show');
+        setTimeout(() => el.classList.remove('show'), 1800);
+    }
+
+    // ============ 登录状态 ============
+    const employee = JSON.parse(localStorage.getItem('employee') || 'null');
+    if (!employee) {
+        location.href = '/login.html';
+    } else {
+        document.getElementById('currentUser').textContent = employee.name || employee.username;
+    }
+
+    document.getElementById('logoutBtn').onclick = async function () {
+        await api('/employee/logout', { method: 'POST' });
+        localStorage.removeItem('employee');
+        location.href = '/login.html';
+    };
+
+    // ============ 练习 4：修改密码 ============
+    document.getElementById('pwdBtn').onclick = function () {
+        document.getElementById('oldPwd').value = '';
+        document.getElementById('newPwd').value = '';
+        document.getElementById('newPwd2').value = '';
+        document.getElementById('pwdMsg').textContent = '';
+        document.getElementById('pwdMask').classList.add('show');
+    };
+
+    function closePwd() {
+        document.getElementById('pwdMask').classList.remove('show');
+    }
+
+    async function savePwd() {
+        const msg = document.getElementById('pwdMsg');
+        msg.textContent = '';
+
+        const oldPwd = document.getElementById('oldPwd').value;
+        const newPwd = document.getElementById('newPwd').value;
+        const newPwd2 = document.getElementById('newPwd2').value;
+
+        if (!oldPwd) { msg.textContent = '请输入原密码'; return; }
+        if (!newPwd || newPwd.length < 6) { msg.textContent = '新密码至少 6 位'; return; }
+        if (newPwd !== newPwd2) { msg.textContent = '两次输入的新密码不一致'; return; }
+
+        const data = await api('/employee/changePassword', {
+            method: 'POST',
+            body: JSON.stringify({ oldPassword: oldPwd, newPassword: newPwd })
+        });
+
+        if (data.code === 1) {
+            alert('密码修改成功！所有已登录的旧会话都会立刻失效，请重新登录。');
+            localStorage.removeItem('employee');
+            location.href = '/login.html';
+        } else {
+            msg.textContent = data.msg || '修改失败';
+        }
+    }
+
+    // ============ 分页列表 ============
+    let currentPage = 1;
+    const pageSize = 5;
+    let totalPages = 1;
+    let editingId = null;
+
+    async function loadPage() {
+        const data = await api('/category/page?page=' + currentPage + '&pageSize=' + pageSize);
+        if (data.code !== 1) { toast(data.msg || '查询失败'); return; }
+
+        const page = data.data;
+        const records = page.records || [];
+        totalPages = page.pages || 1;
+
+        const tbody = document.getElementById('tbody');
+        if (records.length === 0) {
+            tbody.innerHTML = '<tr><td colspan="6" class="empty">暂无分类数据，点右上角「新增分类」添加</td></tr>';
+        } else {
+            tbody.innerHTML = records.map(function (item, i) {
+                const typeTag = item.type === 1
+                    ? '<span class="tag tag-dish">菜品分类</span>'
+                    : '<span class="tag tag-setmeal">套餐分类</span>';
+                const time = (item.createTime || '').replace('T', ' ').substring(0, 19);
+                return '<tr>' +
+                    '<td>' + ((currentPage - 1) * pageSize + i + 1) + '</td>' +
+                    '<td>' + escapeHtml(item.name) + '</td>' +
+                    '<td>' + typeTag + '</td>' +
+                    '<td>' + item.sort + '</td>' +
+                    '<td>' + time + '</td>' +
+                    '<td>' +
+                    '<button class="btn-link" onclick="openDialog(' + JSON.stringify(item).replace(/"/g, '&quot;') + ')">修改</button>' +
+                    '<button class="btn-link danger" onclick="del(&quot;' + item.id + '&quot;, &quot;' + escapeHtml(item.name) + '&quot;)">删除</button>' +
+                    '</td>' +
+                    '</tr>';
+            }).join('');
+        }
+
+        document.getElementById('pagerInfo').textContent = '共 ' + page.total + ' 条';
+        document.getElementById('pageNo').textContent = currentPage + ' / ' + (totalPages || 1);
+        document.getElementById('prevBtn').disabled = currentPage <= 1;
+        document.getElementById('nextBtn').disabled = currentPage >= totalPages;
+    }
+
+    function goPage(p) {
+        if (p < 1 || p > totalPages || p === currentPage) return;
+        currentPage = p;
+        loadPage();
+    }
+
+    function escapeHtml(s) {
+        return String(s == null ? '' : s)
+            .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    }
+
+    // ============ 弹窗 ============
+    function openDialog(item) {
+        editingId = item ? item.id : null;
+        document.getElementById('dialogTitle').textContent = item ? '修改分类' : '新增分类';
+        document.getElementById('formName').value = item ? item.name : '';
+        document.getElementById('formSort').value = item ? item.sort : 0;
+        document.querySelectorAll('input[name=type]').forEach(function (r) {
+            r.checked = (item ? item.type : 1) === Number(r.value);
+        });
+        document.getElementById('formMsg').textContent = '';
+        document.getElementById('mask').classList.add('show');
+    }
+
+    function closeDialog() {
+        document.getElementById('mask').classList.remove('show');
+    }
+
+    async function save() {
+        const name = document.getElementById('formName').value.trim();
+        const sort = Number(document.getElementById('formSort').value || 0);
+        const type = Number(document.querySelector('input[name=type]:checked').value);
+        const formMsg = document.getElementById('formMsg');
+
+        if (!name) { formMsg.textContent = '请输入分类名称'; return; }
+
+        const body = { name: name, sort: sort, type: type };
+        let data;
+        if (editingId) {
+            body.id = editingId;
+            data = await api('/category', { method: 'PUT', body: JSON.stringify(body) });
+        } else {
+            data = await api('/category', { method: 'POST', body: JSON.stringify(body) });
+        }
+
+        if (data.code === 1) {
+            closeDialog();
+            toast(editingId ? '修改成功' : '新增成功');
+            loadPage();
+        } else {
+            formMsg.textContent = data.msg || '操作失败';
+        }
+    }
+
+    // ============ 删除 ============
+    async function del(id, name) {
+        if (!confirm('确定删除分类「' + name + '」吗？')) return;
+        const data = await api('/category?id=' + id, { method: 'DELETE' });
+        if (data.code === 1) {
+            toast('删除成功');
+            // 删完当前页空了就回退一页
+            if (currentPage > 1) currentPage--;
+            loadPage();
+        } else {
+            alert(data.msg || '删除失败');
+        }
+    }
+
+    // ============ 初始化 ============
+    loadPage();
+</script>
+</body>
+</html>

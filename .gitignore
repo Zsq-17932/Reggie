@@ -1,0 +1,34 @@
+# ================= Java / Maven =================
+target/
+!.mvn/wrapper/maven-wrapper.jar
+*.class
+*.jar
+*.war
+*.ear
+
+# ================= IDE =================
+.idea/
+*.iml
+*.iws
+*.ipr
+out/
+!**/src/main/**/out/
+
+# ================= 日志 / 临时文件 =================
+logs/
+*.log
+run.log
+run.err.log
+build.log
+build.err.log
+*.tmp
+*.bak
+cookies*.txt
+
+# ================= 系统文件 =================
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# ================= 本机配置（含数据库密码，不要提交） =================
+src/main/resources/application-local.yml

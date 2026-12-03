@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>瑞吉外卖 · 订单明细</title>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body { font-family: "Microsoft YaHei", "PingFang SC", Arial, sans-serif; background: #f3f4f6; color: #333; font-size: 14px; }
+        .header { height: 56px; background: #fff; display: flex; align-items: center; justify-content: space-between; padding: 0 20px; box-shadow: 0 1px 4px rgba(0,0,0,.06); }
+        .header .brand { font-size: 18px; font-weight: bold; color: #ff8a00; letter-spacing: 1px; }
+        .header .user { display: flex; align-items: center; gap: 14px; font-size: 13px; color: #666; }
+        .header .user button { padding: 6px 14px; font-size: 13px; color: #ff8a00; background: #fff; border: 1px solid #ffb347; border-radius: 4px; cursor: pointer; }
+        .layout { display: flex; min-height: calc(100vh - 56px); }
+        .sidebar { width: 190px; background: #fff; padding: 12px 0; box-shadow: 1px 0 4px rgba(0,0,0,.04); }
+        .sidebar .menu-item { padding: 12px 22px; color: #555; cursor: pointer; border-left: 3px solid transparent; }
+        .sidebar .menu-item:hover { background: #fafafa; }
+        .sidebar .menu-item.active { color: #ff8a00; background: #fff7e8; border-left-color: #ff8a00; font-weight: bold; }
+        .main { flex: 1; padding: 20px; }
+        .panel { background: #fff; border-radius: 8px; padding: 20px; box-shadow: 0 1px 6px rgba(0,0,0,.05); }
+        .panel-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 16px; gap: 10px; flex-wrap: wrap; }
+        .panel-header h2 { font-size: 16px; font-weight: bold; }
+        .actions { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+        .btn { padding: 8px 16px; font-size: 13px; border-radius: 4px; cursor: pointer; border: 1px solid transparent; }
+        .btn-primary { background: #ff8a00; color: #fff; }
+        .btn-primary:hover { background: #e67a00; }
+        .btn-default { background: #fff; color: #666; border-color: #dcdfe6; }
+        .btn-default:hover { color: #ff8a00; border-color: #ffb347; }
+        .btn-link { background: none; border: none; color: #ff8a00; cursor: pointer; padding: 0 5px; font-size: 13px; }
+        .btn-link:hover { text-decoration: underline; }
+        input[type=text], input[type=datetime-local] { height: 34px; padding: 0 10px; font-size: 13px; border: 1px solid #dcdfe6; border-radius: 4px; outline: none; }
+        input:focus { border-color: #ffb347; }
+        table { width: 100%; border-collapse: collapse; }
+        thead th { text-align: left; font-size: 13px; color: #909399; font-weight: normal; background: #fafafa; padding: 12px 10px; border-bottom: 1px solid #ebeef5; }
+        tbody td { padding: 11px 10px; border-bottom: 1px solid #f2f2f2; font-size: 13px; }
+        tbody tr:hover { background: #fffdf7; }
+        .empty { text-align: center; color: #bbb; padding: 40px 0; }
+        .tag { display: inline-block; padding: 2px 8px; border-radius: 10px; font-size: 12px; }
+        .t1 { background: #fff7e6; color: #e6700a; }
+        .t2 { background: #e8f4ff; color: #1d7fd6; }
+        .t3 { background: #eafaf0; color: #26a65b; }
+        .t4 { background: #f0f0f0; color: #888; }
+        .t5 { background: #fdecec; color: #e64340; }
+        .pager { display: flex; align-items: center; justify-content: flex-end; gap: 10px; margin-top: 16px; font-size: 13px; color: #666; }
+        .pager button { padding: 6px 12px; font-size: 13px; background: #fff; border: 1px solid #dcdfe6; border-radius: 4px; cursor: pointer; color: #666; }
+        .pager button:disabled { color: #c0c4cc; cursor: not-allowed; }
+        .pager button:not(:disabled):hover { color: #ff8a00; border-color: #ffb347; }
+        .mask { position: fixed; inset: 0; background: rgba(0,0,0,.45); display: none; align-items: flex-start; justify-content: center; z-index: 20; overflow: auto; padding: 40px 0; }
+        .mask.show { display: flex; }
+        .dialog { width: 620px; background: #fff; border-radius: 8px; overflow: hidden; }
+        .dialog h3 { font-size: 15px; padding: 16px 20px; border-bottom: 1px solid #f0f0f0; }
+        .dialog .body { padding: 20px; max-height: 66vh; overflow: auto; }
+        .info-line { font-size: 13px; color: #666; margin-bottom: 10px; line-height: 1.8; }
+        .info-line b { color: #333; }
+        .detail-table { width: 100%; border-collapse: collapse; margin-top: 10px; }
+        .detail-table th { font-size: 12px; color: #909399; font-weight: normal; background: #fafafa; padding: 8px; text-align: left; }
+        .detail-table td { font-size: 13px; padding: 8px; border-bottom: 1px solid #f5f5f5; }
+        .dialog .footer { padding: 14px 20px; border-top: 1px solid #f0f0f0; display: flex; justify-content: flex-end; }
+        .toast { position: fixed; top: 24px; left: 50%; transform: translateX(-50%); background: rgba(0,0,0,.78); color: #fff; padding: 10px 20px; border-radius: 6px; font-size: 13px; opacity: 0; transition: opacity .25s; z-index: 50; pointer-events: none; }
+        .toast.show { opacity: 1; }
+    </style>
+</head>
+<body>
+
+<div class="header">
+    <div class="brand">瑞吉外卖 · 后台管理</div>
+    <div class="user">
+        <span>当前登录：<b id="currentUser">-</b></span>
+        <button onclick="logout()">退出登录</button>
+    </div>
+</div>
+
+<div class="layout">
+    <div class="sidebar">
+        <div class="menu-item" onclick="location.href='/index.html'">分类管理</div>
+        <div class="menu-item" onclick="location.href='/dish.html'">菜品管理</div>
+        <div class="menu-item" onclick="location.href='/setmeal.html'">套餐管理</div>
+        <div class="menu-item active">订单明细</div>
+    </div>
+
+    <div class="main">
+        <div class="panel">
+            <div class="panel-header">
+                <h2>订单明细</h2>
+                <div class="actions">
+                    <input type="text" id="qNumber" placeholder="订单号" style="width:170px">
+                    <input type="datetime-local" id="qBegin">
+                    <span style="color:#bbb">至</span>
+                    <input type="datetime-local" id="qEnd">
+                    <button class="btn btn-default" onclick="currentPage=1;loadPage()">查询</button>
+                    <button class="btn btn-default" onclick="resetQuery()">重置</button>
+                </div>
+            </div>
+
+            <table>
+                <thead>
+                <tr>
+                    <th style="width:180px">订单号</th>
+                    <th style="width:160px">下单时间</th>
+                    <th style="width:100px">订单状态</th>
+                    <th style="width:100px">实收金额</th>
+                    <th style="width:110px">收货人</th>
+                    <th>收货地址</th>
+                    <th style="width:150px">操作</th>
+                </tr>
+                </thead>
+                <tbody id="tbody">
+                <tr><td colspan="7" class="empty">加载中...</td></tr>
+                </tbody>
+            </table>
+
+            <div class="pager">
+                <span id="pagerInfo">共 0 条</span>
+                <button id="prevBtn" onclick="goPage(currentPage - 1)">上一页</button>
+                <span id="pageNo">1 / 1</span>
+                <button id="nextBtn" onclick="goPage(currentPage + 1)">下一页</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 订单详情 -->
+<div class="mask" id="mask">
+    <div class="dialog">
+        <h3>订单详情</h3>
+        <div class="body" id="detailBody"></div>
+        <div class="footer">
+            <button class="btn btn-default" onclick="document.getElementById('mask').classList.remove('show')">关闭</button>
+        </div>
+    </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+    async function api(url, options = {}) {
+        const res = await fetch(url, Object.assign({
+            headers: { 'Content-Type': 'application/json;charset=UTF-8' }
+        }, options));
+        const data = await res.json();
+        if (data.msg === 'NOTLOGIN') { location.href = '/login.html'; throw new Error('未登录'); }
+        return data;
+    }
+    function toast(t) {
+        const el = document.getElementById('toast');
+        el.textContent = t; el.classList.add('show');
+        setTimeout(() => el.classList.remove('show'), 1800);
+    }
+    function escapeHtml(s) {
+        return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    }
+    function fmt(t) { return (t || '').replace('T', ' ').substring(0, 19); }
+
+    const employee = JSON.parse(localStorage.getItem('employee') || 'null');
+    if (!employee) location.href = '/login.html';
+    else document.getElementById('currentUser').textContent = employee.name || employee.username;
+
+    async function logout() {
+        await api('/employee/logout', { method: 'POST' });
+        localStorage.removeItem('employee');
+        location.href = '/login.html';
+    }
+
+    // 订单状态：1 待付款 2 待派送 3 已派送 4 已完成 5 已取消
+    const STATUS = {
+        1: { text: '待付款', cls: 't1' },
+        2: { text: '待派送', cls: 't2' },
+        3: { text: '已派送', cls: 't3' },
+        4: { text: '已完成', cls: 't4' },
+        5: { text: '已取消', cls: 't5' }
+    };
+
+    let currentPage = 1;
+    const pageSize = 5;
+    let totalPages = 1;
+    let pageRecords = [];
+
+    // datetime-local 的 "2026-11-26T11:30" -> "2026-11-26 11:30:00"
+    function toServerTime(v) {
+        if (!v) return '';
+        return v.replace('T', ' ') + (v.length === 16 ? ':00' : '');
+    }
+
+    async function loadPage() {
+        let url = '/order/page?page=' + currentPage + '&pageSize=' + pageSize;
+        const number = document.getElementById('qNumber').value.trim();
+        const begin = toServerTime(document.getElementById('qBegin').value);
+        const end = toServerTime(document.getElementById('qEnd').value);
+        if (number) url += '&number=' + encodeURIComponent(number);
+        if (begin) url += '&beginTime=' + encodeURIComponent(begin);
+        if (end) url += '&endTime=' + encodeURIComponent(end);
+
+        const data = await api(url);
+        if (data.code !== 1) { toast(data.msg || '查询失败'); return; }
+
+        const page = data.data;
+        pageRecords = page.records || [];
+        totalPages = page.pages || 1;
+
+        const tbody = document.getElementById('tbody');
+        if (pageRecords.length === 0) {
+            tbody.innerHTML = '<tr><td colspan="7" class="empty">暂无订单数据</td></tr>';
+        } else {
+            tbody.innerHTML = pageRecords.map(function (item, idx) {
+                const st = STATUS[item.status] || { text: '未知', cls: 't4' };
+                let ops = '<button class="btn-link" onclick="showDetail(' + idx + ')">查看</button>';
+                if (item.status === 2) ops += '<button class="btn-link" onclick="changeStatus(' + idx + ',3)">派送</button>';
+                if (item.status === 3) ops += '<button class="btn-link" onclick="changeStatus(' + idx + ',4)">完成</button>';
+                return '<tr>' +
+                    '<td>' + escapeHtml(item.number) + '</td>' +
+                    '<td>' + fmt(item.orderTime) + '</td>' +
+                    '<td><span class="tag ' + st.cls + '">' + st.text + '</span></td>' +
+                    '<td>￥' + Number(item.amount).toFixed(2) + '</td>' +
+                    '<td>' + escapeHtml(item.consignee || '-') + '</td>' +
+                    '<td>' + escapeHtml(item.address || '-') + '</td>' +
+                    '<td>' + ops + '</td></tr>';
+            }).join('');
+        }
+
+        document.getElementById('pagerInfo').textContent = '共 ' + page.total + ' 条';
+        document.getElementById('pageNo').textContent = currentPage + ' / ' + (totalPages || 1);
+        document.getElementById('prevBtn').disabled = currentPage <= 1;
+        document.getElementById('nextBtn').disabled = currentPage >= totalPages;
+    }
+
+    function goPage(p) {
+        if (p < 1 || p > totalPages || p === currentPage) return;
+        currentPage = p; loadPage();
+    }
+
+    function resetQuery() {
+        document.getElementById('qNumber').value = '';
+        document.getElementById('qBegin').value = '';
+        document.getElementById('qEnd').value = '';
+        currentPage = 1;
+        loadPage();
+    }
+
+    function showDetail(idx) {
+        const o = pageRecords[idx];
+        const st = STATUS[o.status] || { text: '未知' };
+        const details = (o.orderDetails || []).map(d =>
+            '<tr><td>' + escapeHtml(d.name) + '</td>' +
+            '<td>' + escapeHtml(d.dishFlavor || '-') + '</td>' +
+            '<td>' + d.number + '</td>' +
+            '<td>￥' + Number(d.amount).toFixed(2) + '</td></tr>').join('');
+
+        document.getElementById('detailBody').innerHTML =
+            '<div class="info-line"><b>订单号：</b>' + escapeHtml(o.number) + '</div>' +
+            '<div class="info-line"><b>下单时间：</b>' + fmt(o.orderTime) + '</div>' +
+            '<div class="info-line"><b>订单状态：</b>' + st.text + '</div>' +
+            '<div class="info-line"><b>收货人：</b>' + escapeHtml(o.consignee || '-') + ' &nbsp; <b>电话：</b>' + escapeHtml(o.phone || '-') + '</div>' +
+            '<div class="info-line"><b>收货地址：</b>' + escapeHtml(o.address || '-') + '</div>' +
+            '<div class="info-line"><b>备注：</b>' + escapeHtml(o.remark || '无') + '</div>' +
+            '<div class="info-line"><b>实收金额：</b>￥' + Number(o.amount).toFixed(2) + '</div>' +
+            '<table class="detail-table">' +
+            '<tr><th>商品名称</th><th style="width:110px">口味</th><th style="width:70px">数量</th><th style="width:90px">金额</th></tr>' +
+            (details || '<tr><td colspan="4" style="color:#bbb">无明细</td></tr>') +
+            '</table>';
+        document.getElementById('mask').classList.add('show');
+    }
+
+    async function changeStatus(idx, status) {
+        const o = pageRecords[idx];
+        const ok = confirm(status === 3 ? '确认将该订单标记为「已派送」？' : '确认将该订单标记为「已完成」？');
+        if (!ok) return;
+        const data = await api('/order', {
+            method: 'PUT',
+            body: JSON.stringify({ id: o.id, status: status })
+        });
+        if (data.code === 1) { toast('订单状态修改成功'); loadPage(); }
+        else alert(data.msg || '操作失败');
+    }
+
+    loadPage();
+</script>
+</body>
+</html>

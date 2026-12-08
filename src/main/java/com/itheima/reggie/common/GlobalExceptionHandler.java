@@ -11,6 +11,10 @@ import java.sql.SQLIntegrityConstraintViolationException;
 
 /**
  * 全局异常处理
+ * <p>
+ * 把各类异常统一转换成 {@link Result} 响应，前端只需要判断 code：
+ * 400 参数错误、4001 用户名或密码错误、5000 系统异常 ...
+ * <p>
  * 注意：只拦截带 @RestController / @Controller 注解的类
  */
 @Slf4j
@@ -19,25 +23,34 @@ import java.sql.SQLIntegrityConstraintViolationException;
 public class GlobalExceptionHandler {
 
     /**
-     * 处理自定义业务异常
+     * 处理自定义业务异常（参数校验失败、登录失败、账号锁定等）
      */
     @ExceptionHandler(CustomException.class)
-    public R<String> exceptionHandler(CustomException ex) {
-        log.error(ex.getMessage());
-        return R.error(ex.getMessage());
+    public Result<String> exceptionHandler(CustomException ex) {
+        log.error("业务异常：code={}，msg={}", ex.getCode(), ex.getMessage());
+        return Result.error(ex.getCode(), ex.getMessage());
     }
 
     /**
-     * 处理数据库唯一约束异常（如账号重复）
+     * 处理数据库唯一约束异常（如账号/菜品名称重复）
      */
     @ExceptionHandler(SQLIntegrityConstraintViolationException.class)
-    public R<String> exceptionHandler(SQLIntegrityConstraintViolationException ex) {
+    public Result<String> exceptionHandler(SQLIntegrityConstraintViolationException ex) {
         String message = ex.getMessage();
         log.error(message);
         if (message != null && message.contains("Duplicate entry")) {
             String[] split = message.split(" ");
-            return R.error(split[2] + " 已存在");
+            return Result.error(ResultCode.PARAM_ERROR, split[2] + " 已存在");
         }
-        return R.error("未知错误");
+        return Result.error(ResultCode.SYSTEM_ERROR, "未知错误");
+    }
+
+    /**
+     * 兜底：其它未捕获的异常统一返回 5000 系统异常
+     */
+    @ExceptionHandler(Exception.class)
+    public Result<String> exceptionHandler(Exception ex) {
+        log.error("系统异常：", ex);
+        return Result.error(ResultCode.SYSTEM_ERROR);
     }
 }

@@ -114,7 +114,7 @@
             });
             const data = await res.json();
 
-            if (data.code === 1) {
+            if (data.code === 200) {
                 // 登录成功：把员工信息存到 localStorage（对应书上 login.html 的做法）
                 localStorage.setItem('employee', JSON.stringify(data.data));
                 location.href = '/index.html';

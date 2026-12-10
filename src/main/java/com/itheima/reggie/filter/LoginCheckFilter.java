@@ -2,7 +2,8 @@ package com.itheima.reggie.filter;
 
 import com.alibaba.fastjson.JSON;
 import com.itheima.reggie.common.BaseContext;
-import com.itheima.reggie.common.R;
+import com.itheima.reggie.common.Result;
+import com.itheima.reggie.common.ResultCode;
 import com.itheima.reggie.entity.Employee;
 import com.itheima.reggie.mapper.EmployeeMapper;
 import lombok.extern.slf4j.Slf4j;
@@ -116,7 +117,7 @@ public class LoginCheckFilter implements Filter {
     }
 
     private void writeNotLogin(HttpServletResponse response) throws IOException {
-        response.getWriter().write(JSON.toJSONString(R.error("NOTLOGIN")));
+        response.getWriter().write(JSON.toJSONString(Result.error(ResultCode.UNAUTHORIZED.getCode(), "NOTLOGIN")));
     }
 
     private EmployeeMapper getEmployeeMapper(ServletContext servletContext) {

@@ -23,7 +23,7 @@ public enum ResultCode {
     ACCOUNT_DISABLED(4003, "账号已被禁用"),
 
     /** 未登录 / 登录状态已失效 */
-    NOT_LOGIN(4010, "未登录或登录状态已失效"),
+    UNAUTHORIZED(401, "未登录或登录状态已失效"),
 
     /** 其它业务失败 */
     BUSINESS_ERROR(500, "操作失败"),

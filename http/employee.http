@@ -1,0 +1,32 @@
+### 1. 登录（先跑这一条，IDEA 会自动保存 Cookie）
+POST http://localhost:8080/employee/login
+Content-Type: application/json
+
+{
+  "username": "admin",
+  "password": "123456"
+}
+
+### 2. 根据 id 查询员工（登录后跑，期望 code=200，password 为 null）
+GET http://localhost:8080/admin/employee/1
+
+### 3. 查询不存在的 id（期望 code=200，data 为 null，不是 500）
+GET http://localhost:8080/admin/employee/999
+
+### 4. 空用户名登录（期望 code=400）
+POST http://localhost:8080/employee/login
+Content-Type: application/json
+
+{
+  "username": "",
+  "password": "123456"
+}
+
+### 5. 错误密码（期望 code=4001）
+POST http://localhost:8080/employee/login
+Content-Type: application/json
+
+{
+  "username": "admin",
+  "password": "000000"
+}

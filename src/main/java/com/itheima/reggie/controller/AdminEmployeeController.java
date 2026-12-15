@@ -1,23 +1,28 @@
 package com.itheima.reggie.controller;
 
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.itheima.reggie.common.Result;
 import com.itheima.reggie.entity.Employee;
 import com.itheima.reggie.service.EmployeeService;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.util.StringUtils;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+
+import java.util.List;
 
 /**
  * 管理端接口
  * <p>
- * 练习：按编号查询账号
- * 请求地址：GET /admin/employee/{id}，例如 /admin/employee/3
+ * 1. 按编号查账号：GET /admin/employee/{id}
+ * 2. 带可选条件的列表：GET /admin/employees?name=&status=
  * <p>
  * 统一响应：
  * 未登录     -> code 401
- * 查到员工   -> code 200，data 为员工对象（password 已置为 null）
+ * 查到数据   -> code 200
  * 编号不存在 -> code 200，data 为 null（不是 500）
  */
 @Slf4j
@@ -48,5 +53,44 @@ public class AdminEmployeeController {
             employee.setTokenVersion(null);
         }
         return Result.success(employee);
+    }
+
+    /**
+     * 带可选条件的员工列表
+     * <p>
+     * 请求示例：
+     * GET /admin/employees                                    （无条件，查全部）
+     * GET /admin/employees?name=管理员                         （只按姓名模糊查）
+     * GET /admin/employees?status=1                           （只按状态查）
+     * GET /admin/employees?name=管理员&status=1                （两个条件都带）
+     * GET /admin/employees?name=&status=                      （传了空串，视同不带条件）
+     * <p>
+     * name 用 like 模糊匹配，status 用 eq 精确匹配；
+     * 四个参数都允许不传，所以 @RequestParam(required = false)。
+     */
+    @GetMapping("/employees")
+    public Result<List<Employee>> list(@RequestParam(required = false) String name,
+                                       @RequestParam(required = false) Integer status) {
+        log.info("查询员工列表，name = {}, status = {}", name, status);
+
+        LambdaQueryWrapper<Employee> wrapper = new LambdaQueryWrapper<>();
+        // 1. name：有内容才拼 like 条件（空串/空格视同没传）
+        if (StringUtils.hasText(name)) {
+            wrapper.like(Employee::getName, name.trim());
+        }
+        // 2. status：不为 null 才拼 eq 条件
+        if (status != null) {
+            wrapper.eq(Employee::getStatus, status);
+        }
+        wrapper.orderByDesc(Employee::getCreateTime);
+
+        List<Employee> list = employeeService.list(wrapper);
+        // 隐藏敏感字段
+        list.forEach(employee -> {
+            employee.setPassword(null);
+            employee.setTokenVersion(null);
+        });
+
+        return Result.success(list);
     }
 }

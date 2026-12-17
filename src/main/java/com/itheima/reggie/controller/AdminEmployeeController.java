@@ -1,17 +1,23 @@
 package com.itheima.reggie.controller;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.itheima.reggie.common.CustomException;
 import com.itheima.reggie.common.Result;
+import com.itheima.reggie.common.ResultCode;
 import com.itheima.reggie.entity.Employee;
 import com.itheima.reggie.service.EmployeeService;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.util.StringUtils;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
 
 /**
@@ -19,11 +25,13 @@ import java.util.List;
  * <p>
  * 1. 按编号查账号：GET /admin/employee/{id}
  * 2. 带可选条件的列表：GET /admin/employees?name=&status=
+ * 3. 批量停用：PUT /admin/employees/disable，请求体为员工 id 数组，如 [2, 3]
  * <p>
  * 统一响应：
  * 未登录     -> code 401
  * 查到数据   -> code 200
  * 编号不存在 -> code 200，data 为 null（不是 500）
+ * 参数不合法 -> code 400
  */
 @Slf4j
 @RestController
@@ -92,5 +100,43 @@ public class AdminEmployeeController {
         });
 
         return Result.success(list);
+    }
+
+    /**
+     * 批量停用员工账号
+     * <p>
+     * 请求示例：
+     * PUT /admin/employees/disable
+     * Content-Type: application/json
+     * <p>
+     * [2, 3]
+     * <p>
+     * 成功时 data 为本次实际停用的员工数量：
+     * - 不存在的 id 会被忽略；
+     * - 已经停用的账号不会重复处理（幂等）；
+     * - 重复的 id 会先去重再处理；
+     * - 被停用的员工旧 Session 立即失效，重新登录返回 4003 账号已禁用。
+     */
+    @PutMapping("/employees/disable")
+    public Result<Integer> disable(@RequestBody(required = false) List<Long> ids) {
+        log.info("批量停用员工，ids = {}", ids);
+
+        // 1. 请求体必须是非空的 id 数组
+        if (ids == null || ids.isEmpty()) {
+            throw new CustomException(ResultCode.PARAM_ERROR, "员工 id 列表不能为空");
+        }
+        // 2. 每个 id 都必须是正整数
+        for (Long id : ids) {
+            if (id == null || id <= 0) {
+                throw new CustomException(ResultCode.PARAM_ERROR, "员工 id 必须是正整数");
+            }
+        }
+
+        // 3. 去重（保持请求中的顺序），重复传入同一个 id 只处理一次
+        List<Long> distinctIds = new ArrayList<>(new LinkedHashSet<>(ids));
+        int disabledCount = employeeService.disableByIds(distinctIds);
+
+        log.info("批量停用完成，请求 {} 个 id，实际停用 {} 名员工", distinctIds.size(), disabledCount);
+        return Result.success(disabledCount);
     }
 }

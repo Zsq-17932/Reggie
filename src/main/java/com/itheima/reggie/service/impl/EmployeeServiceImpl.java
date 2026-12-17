@@ -6,7 +6,11 @@ import com.itheima.reggie.entity.Employee;
 import com.itheima.reggie.mapper.EmployeeMapper;
 import com.itheima.reggie.service.EmployeeService;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.DigestUtils;
+
+import java.util.ArrayList;
+import java.util.List;
 
 /**
  * 员工 Service 实现类
@@ -38,5 +42,44 @@ public class EmployeeServiceImpl extends ServiceImpl<EmployeeMapper, Employee> i
 
         // 4. 比对成功，返回员工对象
         return employee;
+    }
+
+    /**
+     * 批量停用员工账号
+     * <p>
+     * 1. 一次查出这批 id 中真实存在的员工，不存在的 id 直接忽略；
+     * 2. 只更新启用中的账号（status != 0），已停用的账号不重复处理，保证幂等；
+     * 3. status 置 0，同时 tokenVersion + 1：LoginCheckFilter 每次请求都会比对版本号，
+     *    被停用的员工即使还拿着旧 Session，也会在下一次请求时被踢下线；
+     * 4. 所有更新在同一个事务里完成，任何一条失败则全部回滚。
+     */
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public int disableByIds(List<Long> ids) {
+        if (ids == null || ids.isEmpty()) {
+            return 0;
+        }
+
+        List<Employee> employees = this.listByIds(ids);
+        List<Employee> toDisable = new ArrayList<>();
+        for (Employee employee : employees) {
+            // 已停用的账号不重复更新，保证接口幂等
+            if (Integer.valueOf(0).equals(employee.getStatus())) {
+                continue;
+            }
+            Employee update = new Employee();
+            update.setId(employee.getId());
+            update.setStatus(0);
+            int currentVersion = employee.getTokenVersion() == null ? 0 : employee.getTokenVersion();
+            update.setTokenVersion(currentVersion + 1);
+            toDisable.add(update);
+        }
+
+        if (toDisable.isEmpty()) {
+            return 0;
+        }
+        // updateBatchById 会走 updateById，自动填充 updateTime / updateUser
+        this.updateBatchById(toDisable);
+        return toDisable.size();
     }
 }

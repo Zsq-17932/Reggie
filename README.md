@@ -128,6 +128,14 @@ mvn spring-boot:run
 | POST | `/common/upload` | 图片上传 |
 | GET | `/common/download?name=` | 图片下载 |
 
+### 员工管理扩展接口（课后任务）
+
+| 方法 | 路径 | 说明 |
+|---|---|---|
+| GET | `/admin/employee/{id}` | 按编号查询账号；编号不存在时返回 `code=200, data=null`，并隐藏 `password`、`tokenVersion` |
+| GET | `/admin/employees?name=&status=` | 带可选条件的员工列表；`name` 模糊匹配、`status` 精确匹配，两个参数可任意组合 |
+| PUT | `/admin/employees/disable` | **任务三：批量停用员工**；请求体为员工 id 的 JSON 数组，成功时 `data` 为本次实际停用数量 |
+
 ### 分类 / 菜品 / 套餐
 
 | 方法 | 路径 | 说明 |
@@ -229,6 +237,47 @@ reggie
 <img src="docs/screenshots/05-threadlocal.png" width="720">
 
 `ThreadLocalLeakTest` 用单线程池模拟线程复用，两个用例分别验证「不清理 → 读到 1001」与「已清理 → 读到 null」。
+
+## 课后任务三：批量停用员工
+
+对应作业「把这四个接口补完，打成 jar 交上来」的第 3 项；第 1、2 项此前已提交，本次同时验证了打包后的 jar 可以直接运行。
+
+### 接口
+
+```http
+PUT /admin/employees/disable
+Content-Type: application/json
+
+[2, 3]
+```
+
+需先登录管理端账号；未登录会被 `LoginCheckFilter` 拦截并返回 `{"code":401,"msg":"NOTLOGIN"}`。
+
+成功响应示例（`data` 是本次实际停用的员工数量）：
+
+```json
+{"code":200,"msg":"操作成功","data":2,"count":null}
+```
+
+### 实现要点
+
+- **控制器** `AdminEmployeeController#disable`：校验请求体必须是非空的正整数 id 数组；先按 `LinkedHashSet` 去重，再调用 Service。
+- **Service** `EmployeeServiceImpl#disableByIds`：一次查出真实存在的员工，只处理启用中的账号；在一个事务里批量把 `status` 置为 `0`，并自动填充 `updateTime`、`updateUser`。
+- **停用立即生效**：停用时把 `tokenVersion + 1`。`LoginCheckFilter` 每次请求都会比对 Session 与数据库中的令牌版本，因此被停用员工的旧 Session 下一次请求即返回 401；重新登录时由既有登录逻辑返回 `4003 账号已被禁用`。
+- **幂等**：已停用的账号、不存在的 id 直接跳过；重复的 id 只处理一次。重复调用返回 `data=0`，不会重复累加令牌版本。
+- **异常约定**：空数组、缺失请求体、`null`、非正数 id、非数组/非法 JSON 均返回 `code=400`；未登录返回 `code=401`。
+
+### 验证
+
+`AdminEmployeeControllerTest` 覆盖参数校验与去重，`AdminEmployeeDisableTest` 连接真实 MySQL 并用测试事务回滚，覆盖批量停用、跳过已停用/不存在账号、令牌版本递增与幂等。`mvn clean package` 共 8 个测试全部通过，生成可执行 jar `target/reggie-1.0-SNAPSHOT.jar`。
+
+实际运行截图（`java -jar` 启动打包后的 jar 后，用 curl 正常与异常调用）：
+
+![批量停用运行结果](docs/screenshots/08-employee-batch-disable.png)
+
+![批量停用数据库落库与异常路径](docs/screenshots/09-employee-batch-disable-db.png)
+
+> 截图中的 `9001`–`9004` 是为验证临时插入的测试员工，验证后已从本地数据库清理，不影响原库数据。
 
 ## 数据库表
 

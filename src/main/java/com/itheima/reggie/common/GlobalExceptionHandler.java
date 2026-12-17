@@ -2,6 +2,7 @@ package com.itheima.reggie.common;
 
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Controller;
+import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.bind.annotation.ControllerAdvice;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.ResponseBody;
@@ -43,6 +44,15 @@ public class GlobalExceptionHandler {
             return Result.error(ResultCode.PARAM_ERROR, split[2] + " 已存在");
         }
         return Result.error(ResultCode.SYSTEM_ERROR, "未知错误");
+    }
+
+    /**
+     * 请求体不是合法 JSON、或 JSON 结构与接口要求不符（例如批量停用传的不是 id 数组）
+     */
+    @ExceptionHandler(HttpMessageNotReadableException.class)
+    public Result<String> exceptionHandler(HttpMessageNotReadableException ex) {
+        log.error("请求体解析失败：{}", ex.getMessage());
+        return Result.error(ResultCode.PARAM_ERROR, "请求体格式错误，请传入员工 id 数组");
     }
 
     /**
